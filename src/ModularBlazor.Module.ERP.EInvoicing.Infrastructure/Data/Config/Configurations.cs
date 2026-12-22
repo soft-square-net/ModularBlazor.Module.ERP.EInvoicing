@@ -2,6 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ModularBlazor.Module.ERP.EInvoicing.Core;
 using ModularBlazor.Module.ERP.EInvoicing.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.EInvoicing.Core.DocumentAggregate;
+using ModularBlazor.Module.ERP.EInvoicing.Core.ItemAggregate;
+using ModularBlazor.Module.ERP.EInvoicing.Core.PartyAggregate;
 using ModularBlazor.Module.ERP.EInvoicing.Core.SettingsAggregate;
 
 namespace ModularBlazor.Module.ERP.EInvoicing.Infrastructure.Data.Config;
@@ -39,5 +42,85 @@ public sealed class EInvoicingSettingsConfiguration : IEntityTypeConfiguration<E
         settings.Ignore(s => s.HasCertificate);
         settings.Property(s => s.Version).IsConcurrencyToken();
         settings.HasIndex(s => new { s.TenantId, s.CompanyCode }).IsUnique();
+    }
+}
+
+public sealed class ItemCopyConfiguration : IEntityTypeConfiguration<ItemCopy>
+{
+    public void Configure(EntityTypeBuilder<ItemCopy> item)
+    {
+        item.ToTable("items");
+        item.Property(i => i.Code).HasMaxLength(ItemCopy.CodeMaxLength);
+        item.Property(i => i.NameEn).HasMaxLength(Rules.NameMaxLength);
+        item.Property(i => i.NameAr).HasMaxLength(Rules.NameMaxLength);
+        item.Property(i => i.UnitCode).HasMaxLength(10);
+        item.Property(i => i.EtaCodeType).HasMaxLength(3);
+        item.Property(i => i.EtaCode).HasMaxLength(100);
+        item.Ignore(i => i.HasEtaCode);
+        item.HasIndex(i => new { i.TenantId, i.Code }).IsUnique();
+    }
+}
+
+public sealed class UnitCopyConfiguration : IEntityTypeConfiguration<UnitCopy>
+{
+    public void Configure(EntityTypeBuilder<UnitCopy> unit)
+    {
+        unit.ToTable("units");
+        unit.Property(u => u.Code).HasMaxLength(10);
+        unit.Property(u => u.EtaUnitCode).HasMaxLength(5);
+        unit.HasIndex(u => new { u.TenantId, u.Code }).IsUnique();
+    }
+}
+
+public sealed class PartyCopyConfiguration : IEntityTypeConfiguration<PartyCopy>
+{
+    public void Configure(EntityTypeBuilder<PartyCopy> party)
+    {
+        party.ToTable("parties");
+        party.Property(p => p.Code).HasMaxLength(PartyCopy.CodeMaxLength);
+        party.Property(p => p.NameEn).HasMaxLength(Rules.NameMaxLength);
+        party.Property(p => p.NameAr).HasMaxLength(Rules.NameMaxLength);
+        party.Property(p => p.TaxRegistrationNumber).HasMaxLength(50);
+        party.Property(p => p.Country).HasMaxLength(2);
+        party.HasIndex(p => new { p.TenantId, p.Code }).IsUnique();
+    }
+}
+
+public sealed class SalesDocumentCopyConfiguration : IEntityTypeConfiguration<SalesDocumentCopy>
+{
+    public void Configure(EntityTypeBuilder<SalesDocumentCopy> document)
+    {
+        document.ToTable("documents");
+        document.Property(d => d.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        document.Property(d => d.Kind).HasMaxLength(12);
+        document.Property(d => d.Number).HasMaxLength(SalesDocumentCopy.NumberMaxLength);
+        document.Property(d => d.Currency).HasMaxLength(3);
+        document.Property(d => d.PartyCode).HasMaxLength(PartyCopy.CodeMaxLength);
+        document.Property(d => d.PartyNameEn).HasMaxLength(Rules.NameMaxLength);
+        document.Property(d => d.PartyNameAr).HasMaxLength(Rules.NameMaxLength);
+        document.Property(d => d.PartyTaxNumber).HasMaxLength(50);
+        document.Property(d => d.OriginalNumber).HasMaxLength(SalesDocumentCopy.NumberMaxLength);
+        document.Property(d => d.Net).HasPrecision(19, 4);
+        document.Property(d => d.Tax).HasPrecision(19, 4);
+        document.Property(d => d.Gross).HasPrecision(19, 4);
+        document.Ignore(d => d.HasLines);
+        document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.Number }).IsUnique();
+        document.HasIndex(d => new { d.TenantId, d.CompanyCode, d.Date });
+        document.OwnsMany(d => d.Lines, line =>
+        {
+            line.ToTable("document_lines");
+            line.WithOwner().HasForeignKey("DocumentId");
+            line.HasKey(l => l.Id);
+            line.Property(l => l.ItemCode).HasMaxLength(ItemCopy.CodeMaxLength);
+            line.Property(l => l.Description).HasMaxLength(500);
+            line.Property(l => l.Quantity).HasPrecision(19, 4);
+            line.Property(l => l.UnitPrice).HasPrecision(19, 4);
+            line.Property(l => l.DiscountPercent).HasPrecision(5, 2);
+            line.Property(l => l.TaxCode).HasMaxLength(20);
+            line.Property(l => l.TaxRate).HasPrecision(9, 4);
+            line.Property(l => l.Net).HasPrecision(19, 4);
+            line.Property(l => l.Tax).HasPrecision(19, 4);
+        });
+        document.Navigation(d => d.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

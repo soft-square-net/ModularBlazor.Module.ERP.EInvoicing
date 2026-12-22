@@ -13,6 +13,13 @@ HTTP to MasterData, data protection), `Web` (the module entry, endpoints), `Clie
 `src/openapi/erp-einvoicing.json`), `Admin` (the Blazor screens, English and Arabic). Tests: unit, integration (PostgreSQL in a
 container) and Admin (bUnit).
 
+## What comes in from other modules
+
+Copies kept from events, never from calls: MasterData's items (with their ETA code), units (with their ETA unit code) and parties
+(tax registration number, country), and every invoice and credit note Finance posts, kept once with its lines, as posted.
+`GET /api/erp-einvoicing/documents/{company}` lists the posted documents (permission `erp-einvoicing.documents.read`).
+A document from an older Finance has no lines; it is kept but cannot be sent.
+
 ## Settings of a company (`/api/erp-einvoicing/settings/{company}`)
 
 - **Identity**: the company's tax registration number (nine digits), branch code (ETA's branch id, `0` for the head office) and activity

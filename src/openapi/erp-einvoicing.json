@@ -11,6 +11,57 @@
     }
   ],
   "paths": {
+    "/api/erp-einvoicing/documents/{company}": {
+      "get": {
+        "tags": [
+          "EInvoicing"
+        ],
+        "operationId": "EInvoicing_ListDocuments",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-einvoicing/settings/{company}": {
       "get": {
         "tags": [
@@ -177,6 +228,75 @@
           },
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "DocumentSummary": {
+        "required": [
+          "number",
+          "kind",
+          "date",
+          "partyCode",
+          "partyNameEn",
+          "partyNameAr",
+          "currency",
+          "net",
+          "tax",
+          "gross",
+          "originalNumber",
+          "lineCount"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "partyCode": {
+            "type": "string"
+          },
+          "partyNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partyNameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "net": {
+            "type": "number",
+            "format": "double"
+          },
+          "tax": {
+            "type": "number",
+            "format": "double"
+          },
+          "gross": {
+            "type": "number",
+            "format": "double"
+          },
+          "originalNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lineCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

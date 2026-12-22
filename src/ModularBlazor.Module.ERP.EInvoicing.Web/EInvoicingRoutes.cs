@@ -9,6 +9,7 @@ public sealed class EInvoicingRoutes : ICarterModule
     {
         // Problem details for domain rules and lost races, on the module's own groups (module code, unloads with it).
         // One tag keeps one typed client (EInvoicingClient) for the module.
+        DocumentEndpoints.Map(app.MapGroup("/documents").WithTags("EInvoicing").AddEndpointFilter<EInvoicingProblemsFilter>());
         SettingsEndpoints.Map(app.MapGroup("/settings").WithTags("EInvoicing").AddEndpointFilter<EInvoicingProblemsFilter>());
     }
 }

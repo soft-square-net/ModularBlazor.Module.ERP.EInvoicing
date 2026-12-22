@@ -5,6 +5,7 @@ using soft.square.net.WebApi.Contracts.Messaging;
 using ModularBlazor.Module.ERP.EInvoicing.Infrastructure;
 using ModularBlazor.Module.ERP.EInvoicing.UseCases;
 using ModularBlazor.Module.ERP.EInvoicing.UseCases.Companies;
+using ModularBlazor.Module.ERP.EInvoicing.UseCases.Documents;
 
 namespace ModularBlazor.Module.ERP.EInvoicing.Web.Configurations;
 
@@ -19,6 +20,10 @@ public static class ServiceConfigs
 
         // Integration event handlers, by pattern; the same patterns are the manifest's Subscriptions.
         services.AddIntegrationHandler<CompanyChangedHandler>(EInvoicingEvents.CompanyChanged);
+        services.AddIntegrationHandler<ItemChangedHandler>(EInvoicingEvents.ItemChanged);
+        services.AddIntegrationHandler<UnitChangedHandler>(EInvoicingEvents.UnitChanged);
+        services.AddIntegrationHandler<PartyChangedHandler>(EInvoicingEvents.PartyChanged);
+        services.AddIntegrationHandler<SalesPostedHandler>(EInvoicingEvents.SalesPosted);
 
         services.AddMediatorSourceGen();
         return services;

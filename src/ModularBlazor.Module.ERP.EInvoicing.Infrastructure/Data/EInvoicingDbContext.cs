@@ -3,6 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using ModularBlazor.Module.ERP.EInvoicing.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.EInvoicing.Core.DocumentAggregate;
+using ModularBlazor.Module.ERP.EInvoicing.Core.ItemAggregate;
+using ModularBlazor.Module.ERP.EInvoicing.Core.PartyAggregate;
 using ModularBlazor.Module.ERP.EInvoicing.Core.SettingsAggregate;
 
 namespace ModularBlazor.Module.ERP.EInvoicing.Infrastructure.Data;
@@ -22,6 +25,10 @@ public sealed class EInvoicingDbContext(DbContextOptions<EInvoicingDbContext> op
 
     public DbSet<CompanyCopy> Companies => Set<CompanyCopy>();
     public DbSet<EInvoicingSettings> Settings => Set<EInvoicingSettings>();
+    public DbSet<ItemCopy> Items => Set<ItemCopy>();
+    public DbSet<UnitCopy> Units => Set<UnitCopy>();
+    public DbSet<PartyCopy> Parties => Set<PartyCopy>();
+    public DbSet<SalesDocumentCopy> Documents => Set<SalesDocumentCopy>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
