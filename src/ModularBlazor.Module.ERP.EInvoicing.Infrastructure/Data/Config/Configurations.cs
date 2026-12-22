@@ -6,6 +6,7 @@ using ModularBlazor.Module.ERP.EInvoicing.Core.DocumentAggregate;
 using ModularBlazor.Module.ERP.EInvoicing.Core.ItemAggregate;
 using ModularBlazor.Module.ERP.EInvoicing.Core.PartyAggregate;
 using ModularBlazor.Module.ERP.EInvoicing.Core.SettingsAggregate;
+using ModularBlazor.Module.ERP.EInvoicing.Core.SubmissionAggregate;
 
 namespace ModularBlazor.Module.ERP.EInvoicing.Infrastructure.Data.Config;
 
@@ -33,6 +34,11 @@ public sealed class EInvoicingSettingsConfiguration : IEntityTypeConfiguration<E
         settings.Property(s => s.BranchCode).HasMaxLength(10);
         settings.Property(s => s.ActivityCode).HasMaxLength(6);
         settings.Property(s => s.ClientId).HasMaxLength(EInvoicingSettings.ClientIdMaxLength);
+        settings.Property(s => s.Governorate).HasMaxLength(EInvoicingSettings.AddressPartMaxLength);
+        settings.Property(s => s.City).HasMaxLength(EInvoicingSettings.AddressPartMaxLength);
+        settings.Property(s => s.Street).HasMaxLength(EInvoicingSettings.AddressPartMaxLength);
+        settings.Property(s => s.BuildingNumber).HasMaxLength(EInvoicingSettings.AddressPartMaxLength);
+        settings.Ignore(s => s.HasAddress);
         settings.Property(s => s.ProtectedClientSecret).HasMaxLength(EInvoicingSettings.SecretMaxLength);
         settings.Property(s => s.ProtectedCertificate); // unbounded: the protected file
         settings.Property(s => s.ProtectedCertificatePassword).HasMaxLength(EInvoicingSettings.SecretMaxLength);
@@ -122,5 +128,25 @@ public sealed class SalesDocumentCopyConfiguration : IEntityTypeConfiguration<Sa
             line.Property(l => l.Tax).HasPrecision(19, 4);
         });
         document.Navigation(d => d.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class SubmissionConfiguration : IEntityTypeConfiguration<Submission>
+{
+    public void Configure(EntityTypeBuilder<Submission> submission)
+    {
+        submission.ToTable("submissions");
+        submission.Property(s => s.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        submission.Property(s => s.DocumentNumber).HasMaxLength(SalesDocumentCopy.NumberMaxLength);
+        submission.Property(s => s.Kind).HasMaxLength(12);
+        submission.Property(s => s.Status).HasConversion<int>();
+        submission.Property(s => s.LastError).HasMaxLength(Submission.TextMaxLength);
+        submission.Property(s => s.Reasons).HasMaxLength(Submission.ReasonsMaxLength);
+        submission.Property(s => s.SubmissionUuid).HasMaxLength(100);
+        submission.Property(s => s.EtaUuid).HasMaxLength(100);
+        submission.Property(s => s.EtaLongId).HasMaxLength(100);
+        submission.Property(s => s.SignedDocument).HasColumnType("text");
+        submission.HasIndex(s => new { s.TenantId, s.CompanyCode, s.DocumentNumber }).IsUnique();
+        submission.HasIndex(s => new { s.TenantId, s.Status, s.NextAttemptAt });
     }
 }

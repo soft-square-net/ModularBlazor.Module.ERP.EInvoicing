@@ -28,6 +28,20 @@ public sealed class SettingsRules
         settings.HasClientSecret.ShouldBeTrue();
     }
 
+    [Fact]
+    public void TheIssuersAddressIsKeptTrimmedAndAnUntypedPartKeepsWhatWasThere()
+    {
+        var settings = EInvoicingSettings.Create("hq", false, EtaEnvironment.Preproduction, "123456789", null, "4690", "c", null, " Cairo ", "Nasr City", "Road 9", "12");
+        settings.HasAddress.ShouldBeTrue();
+        settings.Governorate.ShouldBe("Cairo");
+
+        settings.Update(false, EtaEnvironment.Preproduction, "123456789", "0", "4690", "c", null, city: "Giza");
+        (settings.Governorate, settings.City, settings.Street).ShouldBe(("Cairo", "Giza", "Road 9"));
+        settings.Update(false, EtaEnvironment.Preproduction, "123456789", "0", "4690", "c", null, street: "");
+        settings.HasAddress.ShouldBeFalse();
+        Should.Throw<DomainException>(() => settings.Update(false, EtaEnvironment.Preproduction, "123456789", "0", "4690", "c", null, street: new string('x', 101))).Message.ShouldContain("at most 100");
+    }
+
     [Theory]
     [InlineData("12345678", "4690", "0", "nine digits")]
     [InlineData("12345678A", "4690", "0", "nine digits")]

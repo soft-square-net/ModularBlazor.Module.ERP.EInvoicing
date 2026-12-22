@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Data;
 using ModularBlazor.Module.ERP.EInvoicing.Infrastructure.Data;
+using ModularBlazor.Module.ERP.EInvoicing.Infrastructure.Eta;
 using ModularBlazor.Module.ERP.EInvoicing.Infrastructure.Http;
+using ModularBlazor.Module.ERP.EInvoicing.UseCases.Submissions;
 using ModularBlazor.Module.ERP.EInvoicing.UseCases;
 
 namespace ModularBlazor.Module.ERP.EInvoicing.Infrastructure;
@@ -20,6 +22,11 @@ public static class InfrastructureServiceExtensions
         services.AddDataProtection();
         services.AddScoped<ISecretProtector, DataProtectionSecretProtector>();
         services.AddHttpContextAccessor();
+        services.AddScoped<SubmissionProcessor>();
+        services.AddSingleton<IDocumentSigner, CmsDocumentSigner>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddHttpClient<IEtaGateway, HttpEtaGateway>(c => c.Timeout = TimeSpan.FromSeconds(30));
+        services.AddHostedService<SubmissionWorker>();
         services.AddHttpClient<ICompanyLookup, MasterDataCompanyLookup>();
         return services;
     }

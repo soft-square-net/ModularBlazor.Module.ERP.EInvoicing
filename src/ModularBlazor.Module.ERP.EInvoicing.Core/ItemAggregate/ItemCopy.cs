@@ -40,6 +40,12 @@ public sealed class ItemCopyByCodeSpec : SingleResultSpecification<ItemCopy>
     public ItemCopyByCodeSpec(string code) => Query.Where(i => i.Code == code);
 }
 
+/// <summary>The items with these codes, untracked.</summary>
+public sealed class ItemCopiesByCodesSpec : Specification<ItemCopy>
+{
+    public ItemCopiesByCodesSpec(IReadOnlyCollection<string> codes) => Query.Where(i => codes.Contains(i.Code)).AsNoTracking();
+}
+
 /// <summary>A unit of measure with its ETA code (UN/ECE Recommendation 20, such as EA or KGM).</summary>
 public sealed class UnitCopy : AggregateRoot<int>, ITenantOwned
 {
@@ -59,6 +65,11 @@ public sealed class UnitCopy : AggregateRoot<int>, ITenantOwned
         if (version <= SourceVersion) return;
         (EtaUnitCode, IsActive, SourceVersion) = (etaUnitCode, isActive, version);
     }
+}
+
+public sealed class UnitCopiesByCodesSpec : Specification<UnitCopy>
+{
+    public UnitCopiesByCodesSpec(IReadOnlyCollection<string> codes) => Query.Where(u => codes.Contains(u.Code)).AsNoTracking();
 }
 
 public sealed class UnitCopyByCodeSpec : SingleResultSpecification<UnitCopy>

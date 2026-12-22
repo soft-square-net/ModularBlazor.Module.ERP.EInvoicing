@@ -322,6 +322,11 @@ namespace ModularBlazor.Module.ERP.EInvoicing.Infrastructure.Data.Migrations.Ora
                         .HasMaxLength(10)
                         .HasColumnType("NVARCHAR2(10)");
 
+                    b.Property<string>("BuildingNumber")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
                     b.Property<DateTimeOffset?>("CertificateNotAfter")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
 
@@ -330,6 +335,11 @@ namespace ModularBlazor.Module.ERP.EInvoicing.Infrastructure.Data.Migrations.Ora
                         .HasColumnType("NVARCHAR2(1000)");
 
                     b.Property<string>("CertificateThumbprint")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<string>("City")
+                        .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("NVARCHAR2(100)");
 
@@ -351,6 +361,11 @@ namespace ModularBlazor.Module.ERP.EInvoicing.Infrastructure.Data.Migrations.Ora
                         .HasMaxLength(20)
                         .HasColumnType("NVARCHAR2(20)");
 
+                    b.Property<string>("Governorate")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
                     b.Property<string>("IssuerRegistrationNumber")
                         .IsRequired()
                         .HasMaxLength(9)
@@ -370,6 +385,11 @@ namespace ModularBlazor.Module.ERP.EInvoicing.Infrastructure.Data.Migrations.Ora
                         .HasMaxLength(8000)
                         .HasColumnType("NCLOB");
 
+                    b.Property<string>("Street")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
                     b.Property<string>("TenantId")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -387,6 +407,93 @@ namespace ModularBlazor.Module.ERP.EInvoicing.Infrastructure.Data.Migrations.Ora
                         .IsUnique();
 
                     b.ToTable("erp_einvoicing_settings", (string)null);
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.EInvoicing.Core.SubmissionAggregate.Submission", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("DocumentNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("NVARCHAR2(40)");
+
+                    b.Property<string>("EtaLongId")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<string>("EtaUuid")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("NVARCHAR2(12)");
+
+                    b.Property<DateTimeOffset?>("LastAttemptAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("NVARCHAR2(1000)");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("Reasons")
+                        .HasMaxLength(4000)
+                        .HasColumnType("NCLOB");
+
+                    b.Property<string>("SignedDocument")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("SubmissionUuid")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "DocumentNumber")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "Status", "NextAttemptAt");
+
+                    b.ToTable("erp_einvoicing_submissions", (string)null);
                 });
 
             modelBuilder.Entity("soft.square.net.WebApi.Data.Messaging.InboxMessage", b =>

@@ -10,11 +10,12 @@ namespace ModularBlazor.Module.ERP.EInvoicing.UseCases.Settings;
 /// <param name="Version">0 until the company's settings are first saved.</param>
 public sealed record SettingsDto(
     string CompanyCode, bool Enabled, EtaEnvironment Environment, string IssuerRegistrationNumber, string BranchCode, string ActivityCode, string ClientId,
-    bool HasClientSecret, bool HasCertificate, string? CertificateSubject, string? CertificateThumbprint, DateTimeOffset? CertificateNotAfter, int Version)
+    bool HasClientSecret, bool HasCertificate, string? CertificateSubject, string? CertificateThumbprint, DateTimeOffset? CertificateNotAfter, int Version,
+    string Governorate = "", string City = "", string Street = "", string BuildingNumber = "")
 {
     public static SettingsDto From(EInvoicingSettings s) => new(
         s.CompanyCode, s.Enabled, s.Environment, s.IssuerRegistrationNumber, s.BranchCode, s.ActivityCode, s.ClientId, s.HasClientSecret, s.HasCertificate,
-        s.CertificateSubject, s.CertificateThumbprint, s.CertificateNotAfter, s.Version);
+        s.CertificateSubject, s.CertificateThumbprint, s.CertificateNotAfter, s.Version, s.Governorate, s.City, s.Street, s.BuildingNumber);
 
     public static SettingsDto None(string company) => new(
         company, false, EtaEnvironment.Preproduction, "", "0", "", "", false, false, null, null, null, 0);
@@ -57,7 +58,8 @@ public sealed class GetSettingsHandler(IReadRepository<EInvoicingSettings> setti
 /// <param name="ClientSecret">The new ETA client secret; null or empty keeps the one stored.</param>
 public sealed record UpdateSettingsCommand(
     string Company, int Version, bool Enabled, EtaEnvironment Environment, string? IssuerRegistrationNumber, string? BranchCode, string? ActivityCode,
-    string? ClientId, string? ClientSecret) : ICommand<Result<SettingsDto>>;
+    string? ClientId, string? ClientSecret, string? Governorate = null, string? City = null, string? Street = null, string? BuildingNumber = null)
+    : ICommand<Result<SettingsDto>>;
 
 public sealed class UpdateSettingsHandler(IRepository<EInvoicingSettings> settings, CompanyDirectory companies, ISecretProtector protector)
     : ICommandHandler<UpdateSettingsCommand, Result<SettingsDto>>
@@ -73,13 +75,14 @@ public sealed class UpdateSettingsHandler(IRepository<EInvoicingSettings> settin
         {
             if (command.Version != 0) return Result<SettingsDto>.Conflict(Stale.Message("The e-invoicing settings"));
             saved = EInvoicingSettings.Create(company.Value.Code, command.Enabled, command.Environment, command.IssuerRegistrationNumber, command.BranchCode,
-                command.ActivityCode, command.ClientId, secret);
+                command.ActivityCode, command.ClientId, secret, command.Governorate, command.City, command.Street, command.BuildingNumber);
             await settings.AddAsync(saved, ct);
         }
         else
         {
             if (saved.Version != command.Version) return Result<SettingsDto>.Conflict(Stale.Message("The e-invoicing settings"));
-            saved.Update(command.Enabled, command.Environment, command.IssuerRegistrationNumber, command.BranchCode, command.ActivityCode, command.ClientId, secret);
+            saved.Update(command.Enabled, command.Environment, command.IssuerRegistrationNumber, command.BranchCode, command.ActivityCode, command.ClientId, secret,
+                command.Governorate, command.City, command.Street, command.BuildingNumber);
             await settings.UpdateAsync(saved, ct);
         }
         return SettingsDto.From(saved);

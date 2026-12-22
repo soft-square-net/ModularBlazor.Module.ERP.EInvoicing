@@ -43,6 +43,12 @@
         <label class="iv-field">@L["Activity code"]<input id="iv-activity" class="mud-input-slot" dir="ltr" inputmode="numeric" maxlength="6" @bind="_activity" /></label>
       </div>
       <div class="iv-entry-head">
+        <label class="iv-field">@L["Governorate"]<input id="iv-governorate" class="mud-input-slot" maxlength="100" @bind="_governorate" /></label>
+        <label class="iv-field">@L["City"]<input id="iv-city" class="mud-input-slot" maxlength="100" @bind="_city" /></label>
+        <label class="iv-field">@L["Street"]<input id="iv-street" class="mud-input-slot" maxlength="100" @bind="_street" /></label>
+        <label class="iv-field">@L["Building number"]<input id="iv-building" class="mud-input-slot" maxlength="100" @bind="_building" /></label>
+      </div>
+      <div class="iv-entry-head">
         <label class="iv-field">@L["Client id"]<input id="iv-client-id" class="mud-input-slot" dir="ltr" maxlength="100" autocomplete="off" @bind="_clientId" /></label>
         <label class="iv-field">@L["Client secret"]<input id="iv-client-secret" class="mud-input-slot" dir="ltr" type="password" autocomplete="new-password"
                                                           placeholder="@(settings.HasClientSecret ? L["Stored; type to replace"].Value : "")" @bind="_clientSecret" /></label>
@@ -83,6 +89,7 @@
   private string _company = "";
   private SettingsDto? _settings;
   private bool _enabled;
+  private string _governorate = "", _city = "", _street = "", _building = "";
   private int _environment = 1; // 1 preproduction, 2 production
   private string _issuer = "", _branch = "0", _activity = "", _clientId = "", _clientSecret = "", _certificatePassword = "";
   private byte[]? _pfx;
@@ -110,6 +117,7 @@
     _settings = settings;
     (_enabled, _environment, _issuer, _branch, _activity, _clientId) =
       (settings.Enabled, settings.Environment, settings.IssuerRegistrationNumber, settings.BranchCode, settings.ActivityCode, settings.ClientId);
+    (_governorate, _city, _street, _building) = (settings.Governorate ?? "", settings.City ?? "", settings.Street ?? "", settings.BuildingNumber ?? "");
     (_clientSecret, _certificatePassword, _pfx) = ("", "", null);
   }
 
@@ -119,7 +127,7 @@
       Show(await Api.UpdateSettingsAsync(_company, new SettingsEdit
       {
         Version = s.Version, Enabled = _enabled, Environment = _environment, IssuerRegistrationNumber = _issuer, BranchCode = _branch,
-        ActivityCode = _activity, ClientId = _clientId, ClientSecret = _clientSecret.Length == 0 ? null : _clientSecret
+        ActivityCode = _activity, Governorate = _governorate, City = _city, Street = _street, BuildingNumber = _building, ClientId = _clientId, ClientSecret = _clientSecret.Length == 0 ? null : _clientSecret
       }));
       await MudTail.ToastAsync(L["Saved."], "success");
     })

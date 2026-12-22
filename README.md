@@ -20,6 +20,32 @@ Copies kept from events, never from calls: MasterData's items (with their ETA co
 `GET /api/erp-einvoicing/documents/{company}` lists the posted documents (permission `erp-einvoicing.documents.read`).
 A document from an older Finance has no lines; it is kept but cannot be sent.
 
+## From posted document to the tax authority (G15)
+
+Every invoice or credit note Finance posts is queued (status **pending**) when the company has e-invoicing on; a document posted while it is off is
+only kept, never sent behind the owner's back. A background worker works every tenant's queue every 30 seconds (`EInvoicing:PollSeconds`):
+
+1. **Build** ETA's document (JSON, version 1.0) from the posted document, the company settings (issuer, address, activity code), the customer, and
+   each item's and unit's ETA code. Amounts are in Egyptian pounds; a document in another currency is rejected.
+   Tax: a line with a rate is VAT (T1, V009 at 14 percent, V010 at other rates); a line with none is exempt (T1, V003).
+2. **Sign** the serialized text with the company's certificate (detached CMS, SHA-256, signing time and signing-certificate-v2: CAdES-BES).
+3. **Send** to ETA (`IEtaGateway`; the HTTP adapter talks to the preproduction or production API as the settings say; tests use a fake).
+4. **Ask** ETA how its check went until the document is **valid** (ETA id and long id kept) or **rejected** (ETA's reasons kept).
+
+Status: pending, submitted, valid, rejected, cancelled. Whatever is a problem of the moment (ETA down, 401/429/5xx, a missing item code,
+a customer or an item MasterData has not delivered, a credit note waiting for its invoice to be valid) leaves the document **pending** with the reason in
+`LastError`, and it is tried again after 1, 2, 4 … minutes, up to an hour apart. What can never go through (not Egyptian pounds, no lines, ETA's refusal,
+a credit note for an invoice that was never sent) is **rejected**; it is fixed by a credit note and a new invoice.
+The signed document is kept as sent.
+
+- `GET /api/erp-einvoicing/submissions/{company}?status=` lists them (permission `erp-einvoicing.submissions.read`).
+- `POST /api/erp-einvoicing/submissions/{company}/send-now` works the company's waiting documents at once, for trying ETA's preproduction portal
+  (permission `erp-einvoicing.submissions.write`, blocked while acting as another user).
+
+Not yet tried against ETA: the serialization and the signature follow ETA's published rules, but only ETA's preproduction portal can confirm them.
+The receiver's address is sent as "-" (MasterData keeps a party's address as one free text), which preproduction will show whether ETA accepts.
+Each run of two Api or Worker copies may send the same document twice; ETA refuses the second by its internal id.
+
 ## Settings of a company (`/api/erp-einvoicing/settings/{company}`)
 
 - **Identity**: the company's tax registration number (nine digits), branch code (ETA's branch id, `0` for the head office) and activity

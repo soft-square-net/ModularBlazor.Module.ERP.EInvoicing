@@ -19,6 +19,7 @@ public sealed class EInvoicingSettings : AggregateRoot<int>, ITenantOwned
 {
     public const int ClientIdMaxLength = 100;
     public const int SecretMaxLength = 8000;
+    public const int AddressPartMaxLength = 100;
 
     private EInvoicingSettings() { } // EF Core
 
@@ -38,6 +39,15 @@ public sealed class EInvoicingSettings : AggregateRoot<int>, ITenantOwned
 
     /// <summary>The company's ETA activity code (four to six digits).</summary>
     public string ActivityCode { get; private set; } = "";
+
+    /// <summary>The issuing branch's address as ETA wants it (every document carries it). Empty until typed.</summary>
+    public string Governorate { get; private set; } = "";
+
+    public string City { get; private set; } = "";
+    public string Street { get; private set; } = "";
+    public string BuildingNumber { get; private set; } = "";
+
+    public bool HasAddress => Governorate.Length > 0 && City.Length > 0 && Street.Length > 0 && BuildingNumber.Length > 0;
 
     public string ClientId { get; private set; } = "";
 
@@ -59,19 +69,19 @@ public sealed class EInvoicingSettings : AggregateRoot<int>, ITenantOwned
 
     public static EInvoicingSettings Create(
         string companyCode, bool enabled, EtaEnvironment environment, string? issuerRegistrationNumber, string? branchCode, string? activityCode,
-        string? clientId, string? protectedClientSecret)
+        string? clientId, string? protectedClientSecret, string? governorate = null, string? city = null, string? street = null, string? buildingNumber = null)
     {
         var settings = new EInvoicingSettings { CompanyCode = Rules.Code(companyCode, Rules.CompanyCodeMaxLength) };
-        settings.Set(enabled, environment, issuerRegistrationNumber, branchCode, activityCode, clientId, protectedClientSecret);
+        settings.Set(enabled, environment, issuerRegistrationNumber, branchCode, activityCode, clientId, protectedClientSecret, governorate, city, street, buildingNumber);
         return settings;
     }
 
     /// <param name="protectedClientSecret">The new secret, protected; null keeps the one stored.</param>
     public void Update(
         bool enabled, EtaEnvironment environment, string? issuerRegistrationNumber, string? branchCode, string? activityCode,
-        string? clientId, string? protectedClientSecret)
+        string? clientId, string? protectedClientSecret, string? governorate = null, string? city = null, string? street = null, string? buildingNumber = null)
     {
-        Set(enabled, environment, issuerRegistrationNumber, branchCode, activityCode, clientId, protectedClientSecret);
+        Set(enabled, environment, issuerRegistrationNumber, branchCode, activityCode, clientId, protectedClientSecret, governorate, city, street, buildingNumber);
         Version++;
     }
 
@@ -93,8 +103,17 @@ public sealed class EInvoicingSettings : AggregateRoot<int>, ITenantOwned
 
     private void Set(
         bool enabled, EtaEnvironment environment, string? issuerRegistrationNumber, string? branchCode, string? activityCode, string? clientId,
-        string? protectedClientSecret)
+        string? protectedClientSecret, string? governorate, string? city, string? street, string? buildingNumber)
     {
+        string Part(string? value, string current, string what)
+        {
+            if (value is null) return current;
+            var text = value.Trim();
+            if (text.Length > AddressPartMaxLength) throw new DomainException($"{what} is at most {AddressPartMaxLength} characters.");
+            return text;
+        }
+        var (gov, town, road, building) = (Part(governorate, Governorate, "The governorate"), Part(city, City, "The city"), Part(street, Street, "The street"),
+            Part(buildingNumber, BuildingNumber, "The building number"));
         if (!Enum.IsDefined(environment)) throw new DomainException("The environment is preproduction or production.");
         var issuer = issuerRegistrationNumber?.Trim() ?? "";
         if (issuer.Length > 0 && !(issuer.Length == 9 && issuer.All(char.IsAsciiDigit)))
@@ -119,6 +138,7 @@ public sealed class EInvoicingSettings : AggregateRoot<int>, ITenantOwned
 
         (Enabled, Environment, IssuerRegistrationNumber, BranchCode, ActivityCode, ClientId, ProtectedClientSecret) =
             (enabled, environment, issuer, branch, activity, client, secret);
+        (Governorate, City, Street, BuildingNumber) = (gov, town, road, building);
     }
 }
 

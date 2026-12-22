@@ -31,5 +31,9 @@
   "your account lacks the permission for this (erp-einvoicing.* in this tenant).": "your account lacks the permission for this (erp-einvoicing.* in this tenant).",
   "not found.": "not found.",
   "someone changed it meanwhile. Reload and try again.": "someone changed it meanwhile. Reload and try again.",
-  "The gateway is not reachable ({0}).": "The gateway is not reachable ({0})."
+  "The gateway is not reachable ({0}).": "The gateway is not reachable ({0}).",
+  "Governorate": "Governorate",
+  "City": "City",
+  "Street": "Street",
+  "Building number": "Building number"
 }

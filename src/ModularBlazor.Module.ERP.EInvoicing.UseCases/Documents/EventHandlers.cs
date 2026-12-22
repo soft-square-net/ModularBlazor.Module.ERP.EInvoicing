@@ -2,6 +2,8 @@ using soft.square.net.WebApi.Contracts.Messaging;
 using ModularBlazor.Module.ERP.EInvoicing.Core.DocumentAggregate;
 using ModularBlazor.Module.ERP.EInvoicing.Core.ItemAggregate;
 using ModularBlazor.Module.ERP.EInvoicing.Core.PartyAggregate;
+using ModularBlazor.Module.ERP.EInvoicing.Core.SettingsAggregate;
+using ModularBlazor.Module.ERP.EInvoicing.Core.SubmissionAggregate;
 
 namespace ModularBlazor.Module.ERP.EInvoicing.UseCases.Documents;
 
@@ -60,7 +62,8 @@ public sealed class PartyChangedHandler(IRepository<PartyCopy> copies) : IIntegr
 }
 
 /// <summary>Keeps a posted document once: the same document arriving twice is recorded once.</summary>
-public sealed class SalesPostedHandler(IRepository<SalesDocumentCopy> copies) : IIntegrationEventHandler
+public sealed class SalesPostedHandler(
+    IRepository<SalesDocumentCopy> copies, IRepository<Submission> submissions, IReadRepository<EInvoicingSettings> settings, TimeProvider clock) : IIntegrationEventHandler
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
@@ -68,7 +71,12 @@ public sealed class SalesPostedHandler(IRepository<SalesDocumentCopy> copies) : 
         var company = d.CompanyCode.Trim().ToUpperInvariant();
         if (await copies.FirstOrDefaultAsync(new SalesDocumentCopyByNumberSpec(company, d.Number), ct) is not null) return;
         var lines = (d.Lines ?? []).Select(l => new SalesDocumentLine(l.LineNumber, l.ItemCode, l.Description, l.Quantity, l.UnitPrice, l.DiscountPercent, l.TaxCode, l.TaxRate, l.Net, l.Tax));
-        await copies.AddAsync(SalesDocumentCopy.Create(company, d.Kind, d.Number, d.Date, d.Currency, d.PartyCode, d.PartyNameEn, d.PartyNameAr, d.PartyTaxNumber,
-            d.OriginalNumber, d.Net, d.Tax, d.Gross, d.PostedAt, lines), ct);
+        var copy = SalesDocumentCopy.Create(company, d.Kind, d.Number, d.Date, d.Currency, d.PartyCode, d.PartyNameEn, d.PartyNameAr, d.PartyTaxNumber,
+            d.OriginalNumber, d.Net, d.Tax, d.Gross, d.PostedAt, lines);
+        await copies.AddAsync(copy, ct);
+
+        // Queued for ETA only while the company has e-invoicing on; a document posted before that is never sent behind the owner's back.
+        if (copy.HasLines && await settings.FirstOrDefaultAsync(new EInvoicingSettingsSpec(company), ct) is { Enabled: true })
+            await submissions.AddAsync(Submission.Create(company, d.Number, d.Kind, clock.GetUtcNow()), ct);
     }
 }

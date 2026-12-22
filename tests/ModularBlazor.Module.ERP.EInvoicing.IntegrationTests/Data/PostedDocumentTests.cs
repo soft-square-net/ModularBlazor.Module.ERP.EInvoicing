@@ -4,6 +4,8 @@ using soft.square.net.WebApi.Data;
 using ModularBlazor.Module.ERP.EInvoicing.Core.DocumentAggregate;
 using ModularBlazor.Module.ERP.EInvoicing.Core.ItemAggregate;
 using ModularBlazor.Module.ERP.EInvoicing.Core.PartyAggregate;
+using ModularBlazor.Module.ERP.EInvoicing.Core.SettingsAggregate;
+using ModularBlazor.Module.ERP.EInvoicing.Core.SubmissionAggregate;
 using ModularBlazor.Module.ERP.EInvoicing.Infrastructure.Data;
 using ModularBlazor.Module.ERP.EInvoicing.UseCases;
 using ModularBlazor.Module.ERP.EInvoicing.UseCases.Documents;
@@ -14,6 +16,9 @@ namespace ModularBlazor.Module.ERP.EInvoicing.IntegrationTests.Data;
 public sealed class PostedDocumentTests(PostgreSqlDatabase database) : IClassFixture<PostgreSqlDatabase>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    internal static SalesPostedHandler Handler(EInvoicingDbContext context, bool enabled = false) =>
+        new(new EfRepository<SalesDocumentCopy>(context), new EfRepository<Submission>(context), new EfRepository<EInvoicingSettings>(context), TimeProvider.System);
 
     private static IntegrationEnvelope Envelope(string type, object data) =>
         new(Guid.NewGuid(), type, "acme", "doc", DateTimeOffset.UnixEpoch, "test", "erp-x", System.Text.Json.JsonSerializer.SerializeToElement(data, IntegrationEnvelope.JsonOptions));
@@ -28,13 +33,13 @@ public sealed class PostedDocumentTests(PostgreSqlDatabase database) : IClassFix
     {
         await using (var context = database.For("p1"))
         {
-            var handler = new SalesPostedHandler(new EfRepository<SalesDocumentCopy>(context));
+            var handler = Handler(context);
             await handler.HandleAsync(Envelope(EInvoicingEvents.SalesPosted, Posted()), Ct);
             await context.SaveChangesAsync(Ct);
         }
         await using (var context = database.For("p1"))
         {
-            var handler = new SalesPostedHandler(new EfRepository<SalesDocumentCopy>(context));
+            var handler = Handler(context);
             await handler.HandleAsync(Envelope(EInvoicingEvents.SalesPosted, Posted()), Ct); // delivered again
             await context.SaveChangesAsync(Ct);
         }
@@ -50,7 +55,7 @@ public sealed class PostedDocumentTests(PostgreSqlDatabase database) : IClassFix
     {
         await using (var context = database.For("p2"))
         {
-            await new SalesPostedHandler(new EfRepository<SalesDocumentCopy>(context)).HandleAsync(Envelope(EInvoicingEvents.SalesPosted, Posted(withLines: false)), Ct);
+            await Handler(context).HandleAsync(Envelope(EInvoicingEvents.SalesPosted, Posted(withLines: false)), Ct);
             await context.SaveChangesAsync(Ct);
         }
 
@@ -87,7 +92,7 @@ public sealed class PostedDocumentTests(PostgreSqlDatabase database) : IClassFix
         await using (var context = database.For("p4"))
         {
             context.Add(CompanyCopy());
-            var handler = new SalesPostedHandler(new EfRepository<SalesDocumentCopy>(context));
+            var handler = Handler(context);
             await handler.HandleAsync(Envelope(EInvoicingEvents.SalesPosted, Posted("INV-2027-000001")), Ct);
             await handler.HandleAsync(Envelope(EInvoicingEvents.SalesPosted, Posted("INV-2027-000002") with { Date = new DateOnly(2027, 4, 1) }), Ct);
             await context.SaveChangesAsync(Ct);

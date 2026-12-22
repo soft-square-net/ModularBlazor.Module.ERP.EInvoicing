@@ -31,5 +31,9 @@
   "your account lacks the permission for this (erp-einvoicing.* in this tenant).": "حسابك لا يملك الصلاحية لهذا (erp-einvoicing.* في هذا المستأجر).",
   "not found.": "غير موجود.",
   "someone changed it meanwhile. Reload and try again.": "غيّره شخص آخر في الأثناء. أعد التحميل وحاول مرة أخرى.",
-  "The gateway is not reachable ({0}).": "تعذّر الوصول إلى البوابة ({0})."
+  "The gateway is not reachable ({0}).": "تعذّر الوصول إلى البوابة ({0}).",
+  "Governorate": "المحافظة",
+  "City": "المدينة",
+  "Street": "الشارع",
+  "Building number": "رقم المبنى"
 }

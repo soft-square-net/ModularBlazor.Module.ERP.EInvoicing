@@ -62,6 +62,94 @@
         }
       }
     },
+    "/api/erp-einvoicing/submissions/{company}": {
+      "get": {
+        "tags": [
+          "EInvoicing"
+        ],
+        "operationId": "EInvoicing_ListSubmissions",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SubmissionStatus"
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SubmissionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-einvoicing/submissions/{company}/send-now": {
+      "post": {
+        "tags": [
+          "EInvoicing"
+        ],
+        "operationId": "EInvoicing_SendNow",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-einvoicing/settings/{company}": {
       "get": {
         "tags": [
@@ -303,6 +391,33 @@
       "EtaEnvironment": {
         "type": "integer"
       },
+      "ProcessSummary": {
+        "required": [
+          "sent",
+          "decided",
+          "waiting",
+          "rejected"
+        ],
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "decided": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rejected": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "SettingsDto": {
         "required": [
           "companyCode",
@@ -370,6 +485,22 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "governorate": {
+            "type": "string",
+            "default": ""
+          },
+          "city": {
+            "type": "string",
+            "default": ""
+          },
+          "street": {
+            "type": "string",
+            "default": ""
+          },
+          "buildingNumber": {
+            "type": "string",
+            "default": ""
           }
         }
       },
@@ -425,8 +556,121 @@
               "null",
               "string"
             ]
+          },
+          "governorate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "buildingNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
+      },
+      "SubmissionDto": {
+        "required": [
+          "documentNumber",
+          "kind",
+          "status",
+          "attempts",
+          "createdAt",
+          "nextAttemptAt",
+          "lastAttemptAt",
+          "lastError",
+          "reasons",
+          "etaUuid",
+          "etaLongId",
+          "submittedAt",
+          "decidedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "documentNumber": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SubmissionStatus"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "nextAttemptAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastAttemptAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reasons": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "etaUuid": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "etaLongId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "submittedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "SubmissionStatus": {
+        "type": "integer"
       }
     },
     "securitySchemes": {

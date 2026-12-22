@@ -7,6 +7,7 @@ using ModularBlazor.Module.ERP.EInvoicing.Core.DocumentAggregate;
 using ModularBlazor.Module.ERP.EInvoicing.Core.ItemAggregate;
 using ModularBlazor.Module.ERP.EInvoicing.Core.PartyAggregate;
 using ModularBlazor.Module.ERP.EInvoicing.Core.SettingsAggregate;
+using ModularBlazor.Module.ERP.EInvoicing.Core.SubmissionAggregate;
 
 namespace ModularBlazor.Module.ERP.EInvoicing.Infrastructure.Data;
 
@@ -25,6 +26,7 @@ public sealed class EInvoicingDbContext(DbContextOptions<EInvoicingDbContext> op
 
     public DbSet<CompanyCopy> Companies => Set<CompanyCopy>();
     public DbSet<EInvoicingSettings> Settings => Set<EInvoicingSettings>();
+    public DbSet<Submission> Submissions => Set<Submission>();
     public DbSet<ItemCopy> Items => Set<ItemCopy>();
     public DbSet<UnitCopy> Units => Set<UnitCopy>();
     public DbSet<PartyCopy> Parties => Set<PartyCopy>();
