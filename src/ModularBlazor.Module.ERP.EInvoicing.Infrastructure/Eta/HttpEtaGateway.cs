@@ -67,6 +67,20 @@ public sealed class HttpEtaGateway(HttpClient http, TimeProvider clock) : IEtaGa
         return new EtaDocumentStatus(state, body["longId"]?.GetValue<string>(), errors);
     }
 
+    public async Task<EtaCancelResult> CancelAsync(EtaCredentials credentials, string uuid, string reason, CancellationToken ct)
+    {
+        var (_, api) = Hosts(credentials.Environment);
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"{api}/api/v1/documents/state/{Uri.EscapeDataString(uuid)}/state")
+        {
+            Content = new StringContent(new JsonObject { ["status"] = "cancelled", ["reason"] = reason }.ToJsonString(), Encoding.UTF8, "application/json")
+        };
+        using var response = await SendAsync(credentials, request, ct);
+        if (response.IsSuccessStatusCode) return new EtaCancelResult(true, null);
+        var text = await response.Content.ReadAsStringAsync(ct);
+        var reasons = Parse(text) is { } body ? Reasons(body["error"] ?? body) : [];
+        return new EtaCancelResult(false, reasons.Count > 0 ? string.Join("; ", reasons) : $"ETA answered {(int)response.StatusCode}: {Short(text)}");
+    }
+
     private async Task<HttpResponseMessage> SendAsync(EtaCredentials credentials, HttpRequestMessage request, CancellationToken ct)
     {
         try

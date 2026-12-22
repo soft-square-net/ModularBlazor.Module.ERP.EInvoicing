@@ -120,6 +120,31 @@ public sealed class Submission : AggregateRoot<int>, ITenantOwned
         Version++;
     }
 
+    /// <summary>ETA lets a valid document be cancelled for this long after it was sent.</summary>
+    public static readonly TimeSpan CancelWindow = TimeSpan.FromHours(72);
+
+    public bool CanCancel(DateTimeOffset now) => Status == SubmissionStatus.Valid && SubmittedAt is { } at && now - at <= CancelWindow;
+
+    /// <summary>The owner cancelled the valid document at ETA (it said yes); <paramref name="reason"/> was given to ETA.</summary>
+    public void Cancel(string reason, DateTimeOffset now)
+    {
+        var why = reason?.Trim() ?? "";
+        if (why.Length == 0) throw new DomainException("Say why the document is cancelled.");
+        if (why.Length > TextMaxLength) throw new DomainException($"The reason is at most {TextMaxLength} characters.");
+        if (Status != SubmissionStatus.Valid) throw new DomainException("Only a document ETA accepted can be cancelled.");
+        if (!CanCancel(now)) throw new DomainException("ETA no longer cancels this document (72 hours have passed); issue a credit note instead.");
+        (Status, DecidedAt, Reasons) = (SubmissionStatus.Cancelled, now, why);
+        Version++;
+    }
+
+    /// <summary>Try again now instead of at the planned time.</summary>
+    public void RetryNow(DateTimeOffset now)
+    {
+        Require(SubmissionStatus.Pending);
+        NextAttemptAt = now;
+        Version++;
+    }
+
     /// <summary>ETA says the document was withdrawn.</summary>
     public void Withdrawn(DateTimeOffset now)
     {

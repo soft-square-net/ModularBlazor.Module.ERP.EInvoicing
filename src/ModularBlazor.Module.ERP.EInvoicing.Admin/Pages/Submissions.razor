@@ -1,0 +1,200 @@
+@page "/erp-einvoicing/submissions"
+@inherits EInvoicingPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Where each posted invoice and credit note stands with the tax authority. A plain table: MudTail has no list component for rows
+   with actions. A waiting document can be sent now; a valid one can be cancelled at ETA within 72 hours. A rejected one cannot be sent
+   again: it is fixed by a credit note and a new invoice. *@
+
+<PageHeader Title="@L["Documents sent to ETA"]" />
+
+<div class="mud-container iv-page">
+  <header class="iv-header">
+    <label class="iv-field">@L["Company"]
+      <select id="iv-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+    <label class="iv-field">@L["Status"]
+      <select id="iv-status" class="mud-input-slot" value="@_status" @onchange="ChooseStatusAsync" disabled="@Busy">
+        <option value="">@L["All"]</option>
+        @foreach (var s in Statuses)
+        {
+          <option value="@s.Value">@s.Text</option>
+        }
+      </select>
+    </label>
+    <div class="iv-actions">
+      <button id="iv-refresh" type="button" class="mud-button-root mud-button mud-button-outlined" disabled="@Busy" @onclick="LoadAsync">@L["Refresh"]</button>
+      <button id="iv-send-all" type="button" class="mud-button-root mud-button mud-button-filled mud-button-filled-primary" disabled="@Busy" @onclick="SendAllAsync">@L["Send waiting documents now"]</button>
+    </div>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 iv-error" role="alert">@Error</p>
+  }
+
+  @if (_rows.Count == 0 && !Busy)
+  {
+    <p class="mud-typography mud-typography-body2 iv-muted">@L["No documents yet. A posted invoice or credit note appears here once e-invoicing is on for the company."]</p>
+  }
+  else
+  {
+    <table class="iv-table" id="iv-submissions">
+      <thead>
+        <tr>
+          <th>@L["Document"]</th><th>@L["Type"]</th><th>@L["Status"]</th><th>@L["Tries"]</th><th>@L["Next try"]</th><th>@L["ETA"]</th><th>@L["Details"]</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach (var s in _rows)
+        {
+          <tr data-number="@s.DocumentNumber">
+            <td><bdi dir="ltr">@s.DocumentNumber</bdi></td>
+            <td>@(s.Kind == "credit-note" ? L["Credit note"] : L["Invoice"])</td>
+            <td><span class="iv-status iv-status-@StatusKey(s.Status)">@StatusText(s.Status)</span></td>
+            <td>@s.Attempts</td>
+            <td>@(IsOpen(s) ? When(s.NextAttemptAt) : "")</td>
+            <td>
+              @if (s.ShareUrl is { Length: > 0 } url)
+              {
+                <a href="@url" target="_blank" rel="noopener noreferrer"><bdi dir="ltr">@s.EtaLongId</bdi></a>
+              }
+              else if (s.EtaUuid is { Length: > 0 } uuid)
+              {
+                <bdi dir="ltr">@uuid</bdi>
+              }
+            </td>
+            <td dir="auto">
+              @if (s.Reasons is { Length: > 0 } reasons)
+              {
+                @foreach (var line in reasons.Split('\n'))
+                {
+                  <div>@line</div>
+                }
+              }
+              else if (s.LastError is { Length: > 0 } error)
+              {
+                @error
+              }
+              @if (s.CanCancel == true && s.CancelUntil is { } until)
+              {
+                <div class="iv-muted">@L["ETA cancels it until {0}.", When(until)]</div>
+              }
+            </td>
+            <td class="iv-row-actions">
+              @if (s.Status == (int)Waiting)
+              {
+                <button type="button" class="mud-button-root mud-button mud-button-outlined" disabled="@Busy" @onclick="() => SendOneAsync(s)">@L["Send now"]</button>
+              }
+              @if (s.CanCancel == true)
+              {
+                <button type="button" class="mud-button-root mud-button mud-button-outlined" disabled="@Busy" @onclick="() => AskCancel(s)">@L["Cancel at ETA"]</button>
+              }
+            </td>
+          </tr>
+          @if (_cancelling == s.DocumentNumber)
+          {
+            <tr class="iv-cancel-row">
+              <td colspan="8">
+                <label class="iv-field">@L["Why is it cancelled? ETA keeps the reason."]
+                  <input id="iv-cancel-reason" class="mud-input-slot" maxlength="500" @bind="_reason" @bind:event="oninput" />
+                </label>
+                <button id="iv-cancel-confirm" type="button" class="mud-button-root mud-button mud-button-filled mud-button-filled-primary"
+                        disabled="@(Busy || _reason.Trim().Length == 0)" @onclick="() => CancelAsync(s)">@L["Cancel the document at ETA"]</button>
+                <button type="button" class="mud-button-root mud-button mud-button-outlined" disabled="@Busy" @onclick="() => _cancelling = null">@L["Keep it"]</button>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  // The generated client carries the status as a number: 1 pending, 2 submitted, 3 valid, 4 rejected, 5 cancelled.
+  private const int Waiting = 1;
+
+  private List<Company> _companies = [];
+  private List<SubmissionDto> _rows = [];
+  private string? _cancelling;
+  private string _company = "", _status = "", _reason = "";
+
+  private IEnumerable<(string Value, string Text)> Statuses => Enumerable.Range(1, 5).Select(i => (i.ToString(CultureInfo.InvariantCulture), StatusText(i)));
+
+  private string StatusText(int status) => status switch
+  {
+    1 => L["Waiting"],
+    2 => L["Sent, ETA is checking"],
+    3 => L["Valid"],
+    4 => L["Rejected"],
+    5 => L["Cancelled"],
+    _ => status.ToString(CultureInfo.InvariantCulture)
+  };
+
+  private static string StatusKey(int status) => status switch { 1 => "waiting", 2 => "sent", 3 => "valid", 4 => "rejected", 5 => "cancelled", _ => "other" };
+
+  private static bool IsOpen(SubmissionDto s) => s.Status is 1 or 2;
+
+  private static string When(DateTimeOffset at) => at.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _company = _companies.FirstOrDefault()?.Code ?? "";
+      if (_company.Length > 0) await FetchAsync();
+    });
+  }
+
+  private async Task FetchAsync() =>
+    _rows = [.. await Api.ListSubmissionsAsync(_company, _status.Length == 0 ? null : int.Parse(_status, CultureInfo.InvariantCulture), 0, 200)];
+
+  private Task LoadAsync() => RunAsync(FetchAsync, toast: false);
+
+  private Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    _cancelling = null;
+    return LoadAsync();
+  }
+
+  private Task ChooseStatusAsync(ChangeEventArgs e)
+  {
+    _status = e.Value?.ToString() ?? "";
+    return LoadAsync();
+  }
+
+  private Task SendAllAsync() => RunAsync(async () =>
+  {
+    var done = await Api.SendNowAsync(_company);
+    await FetchAsync();
+    await MudTail.ToastAsync(L["{0} sent, {1} decided, {2} waiting, {3} rejected.", done.Sent, done.Decided, done.Waiting, done.Rejected], "success");
+  });
+
+  private Task SendOneAsync(SubmissionDto s) => RunAsync(async () =>
+  {
+    await Api.SendDocumentNowAsync(_company, s.DocumentNumber, new SendRequest { Version = s.Version ?? 0 });
+    await FetchAsync();
+  });
+
+  private void AskCancel(SubmissionDto s) => (_cancelling, _reason) = (s.DocumentNumber, "");
+
+  private Task CancelAsync(SubmissionDto s) => RunAsync(async () =>
+  {
+    await Api.CancelDocumentAsync(_company, s.DocumentNumber, new CancelRequest { Version = s.Version ?? 0, Reason = _reason.Trim() });
+    _cancelling = null;
+    await FetchAsync();
+    await MudTail.ToastAsync(L["Cancelled."], "success");
+  });
+}

@@ -25,6 +25,13 @@ public sealed record SalesPosted(
     string EntryNumber, string? OriginalNumber, IReadOnlyList<SalesPostedLine>? Lines = null, string? PartyNameEn = null, string? PartyNameAr = null,
     string? PartyTaxNumber = null, DateTimeOffset? PostedAt = null);
 
+/// <summary><c>erp-einvoicing.document-decided.v1</c>: where a posted document ended up with ETA.</summary>
+/// <param name="Status">"valid", "rejected" or "cancelled".</param>
+/// <param name="ShareUrl">The address on ETA's portal that the QR code on the printed document holds; null unless valid.</param>
+/// <param name="Reasons">ETA's reasons for a rejection, or the reason a document was cancelled.</param>
+public sealed record DocumentDecided(
+    string CompanyCode, string DocumentNumber, string Kind, string Status, string? EtaUuid, string? EtaLongId, string? ShareUrl, string? Reasons, DateTimeOffset DecidedAt);
+
 public sealed class ItemChangedHandler(IRepository<ItemCopy> copies) : IIntegrationEventHandler
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)

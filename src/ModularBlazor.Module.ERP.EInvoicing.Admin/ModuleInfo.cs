@@ -9,4 +9,5 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
 
 // Its group in the main menu. The title is English; i18n/ar.json translates it.
 [assembly: MenuGroup("einvoicing", "E-invoicing", Icon = "receipt_long", Order = 54)]
+[assembly: MenuLink("erp-einvoicing-submissions", "Documents sent to ETA", "erp-einvoicing/submissions", Parent = "einvoicing", Order = 0)]
 [assembly: MenuLink("erp-einvoicing-settings", "E-invoicing settings", "erp-einvoicing/settings", Parent = "einvoicing", Order = 1)]

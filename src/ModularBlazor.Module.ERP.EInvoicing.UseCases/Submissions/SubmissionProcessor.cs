@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using soft.square.net.WebApi.Contracts.Messaging;
+using ModularBlazor.Module.ERP.EInvoicing.UseCases.Documents;
 using ModularBlazor.Module.ERP.EInvoicing.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.EInvoicing.Core.DocumentAggregate;
 using ModularBlazor.Module.ERP.EInvoicing.Core.ItemAggregate;
@@ -24,7 +26,7 @@ public sealed record ProcessSummary(int Sent, int Decided, int Waiting, int Reje
 public sealed class SubmissionProcessor(
     IRepository<Submission> submissions, IReadRepository<SalesDocumentCopy> documents, IReadRepository<EInvoicingSettings> settings,
     IReadRepository<CompanyCopy> companies, IReadRepository<PartyCopy> parties, IReadRepository<ItemCopy> items, IReadRepository<UnitCopy> units,
-    IEtaGateway eta, IDocumentSigner signer, ISecretProtector protector, TimeProvider clock, ILogger<SubmissionProcessor> log)
+    IEtaGateway eta, IDocumentSigner signer, ISecretProtector protector, IIntegrationEvents events, TimeProvider clock, ILogger<SubmissionProcessor> log)
 {
     public async Task<ProcessSummary> RunAsync(string? company, int batchSize, CancellationToken ct)
     {
@@ -36,7 +38,8 @@ public sealed class SubmissionProcessor(
             try
             {
                 var before = submission.Status;
-                await WorkAsync(submission, ct);
+                var environment = await WorkAsync(submission, ct);
+                if (submission.Status != before) Decided(submission, environment);
                 await submissions.UpdateAsync(submission, ct);
                 switch (submission.Status)
                 {
@@ -55,19 +58,29 @@ public sealed class SubmissionProcessor(
         return new ProcessSummary(sent, decided, waiting, rejected);
     }
 
-    private async Task WorkAsync(Submission submission, CancellationToken ct)
+    /// <summary>Tells Finance where the document ended up, in the same save as the new status.</summary>
+    public void Decided(Submission s, EtaEnvironment environment)
+    {
+        if (s.Status is not (SubmissionStatus.Valid or SubmissionStatus.Rejected or SubmissionStatus.Cancelled)) return;
+        events.Publish(EInvoicingEvents.DocumentDecided,
+            new DocumentDecided(s.CompanyCode, s.DocumentNumber, s.Kind, s.Status.ToString().ToLowerInvariant(), s.EtaUuid, s.EtaLongId,
+                s.Status == SubmissionStatus.Valid ? EtaLinks.ShareUrl(environment, s.EtaUuid, s.EtaLongId) : null, s.Reasons, s.DecidedAt ?? clock.GetUtcNow()),
+            $"einvoice:{s.CompanyCode}:{s.DocumentNumber}:{s.Status.ToString().ToLowerInvariant()}");
+    }
+
+    private async Task<EtaEnvironment> WorkAsync(Submission submission, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var config = await settings.FirstOrDefaultAsync(new EInvoicingSettingsSpec(submission.CompanyCode), ct);
         if (config is not { Enabled: true })
         {
             submission.Failed("E-invoicing is off for this company; turn it on to send.", now);
-            return;
+            return EtaEnvironment.Preproduction;
         }
         if (config.CertificateNotAfter is { } until && until <= now)
         {
             submission.Failed($"The signing certificate expired on {until:yyyy-MM-dd}; upload a new one.", now);
-            return;
+            return config.Environment;
         }
 
         try
@@ -84,6 +97,7 @@ public sealed class SubmissionProcessor(
         {
             submission.Failed("The stored secrets or the certificate could not be opened: " + e.Message, now);
         }
+        return config.Environment;
     }
 
     private async Task SendAsync(Submission submission, EInvoicingSettings config, EtaCredentials credentials, DateTimeOffset now, CancellationToken ct)

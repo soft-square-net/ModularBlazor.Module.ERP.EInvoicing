@@ -42,6 +42,15 @@ The signed document is kept as sent.
 - `POST /api/erp-einvoicing/submissions/{company}/send-now` works the company's waiting documents at once, for trying ETA's preproduction portal
   (permission `erp-einvoicing.submissions.write`, blocked while acting as another user).
 
+**Screen** `/erp-einvoicing/submissions` (menu E-invoicing, "Documents sent to ETA"; a plain table, MudTail has no list component with row actions): every document with its
+status, tries, next try, ETA's long id (a link to ETA's portal), the reasons or the last error. A waiting document has **Send now**
+(`POST .../submissions/{company}/{number}/send-now`); a valid one has **Cancel at ETA** with a reason, until 72 hours after it was sent
+(`POST .../{number}/cancel`, permission `erp-einvoicing.submissions.cancel`, asks ETA first and changes nothing if ETA says no). A rejected document has neither:
+it is fixed by a credit note and a new invoice.
+
+When ETA decides a document (valid, rejected) or it is cancelled, the module publishes `erp-einvoicing.document-decided.v1` (company, number, kind, status, ETA id,
+long id, the portal address for the QR code, reasons); Finance keeps it on the document and prints the QR code.
+
 Not yet tried against ETA: the serialization and the signature follow ETA's published rules, but only ETA's preproduction portal can confirm them.
 The receiver's address is sent as "-" (MasterData keeps a party's address as one free text), which preproduction will show whether ETA accepts.
 Each run of two Api or Worker copies may send the same document twice; ETA refuses the second by its internal id.

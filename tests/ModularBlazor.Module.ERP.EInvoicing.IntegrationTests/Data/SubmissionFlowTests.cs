@@ -1,4 +1,5 @@
 using System.Text;
+using Ardalis.Result;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Messaging;
@@ -12,6 +13,7 @@ using ModularBlazor.Module.ERP.EInvoicing.Core.SubmissionAggregate;
 using ModularBlazor.Module.ERP.EInvoicing.Infrastructure.Data;
 using ModularBlazor.Module.ERP.EInvoicing.Infrastructure.Eta;
 using ModularBlazor.Module.ERP.EInvoicing.UseCases;
+using ModularBlazor.Module.ERP.EInvoicing.UseCases.Companies;
 using ModularBlazor.Module.ERP.EInvoicing.UseCases.Documents;
 using ModularBlazor.Module.ERP.EInvoicing.UseCases.Submissions;
 
@@ -45,6 +47,15 @@ public sealed class SubmissionFlowTests(PostgreSqlDatabase database) : IClassFix
         public List<JsonNode> Sent { get; } = [];
         public List<string> Asked { get; } = [];
         public EtaCredentials? LastCredentials { get; private set; }
+        public EtaCancelResult CancelAnswer { get; set; } = new(true, null);
+        public List<(string Uuid, string Reason)> Cancelled { get; } = [];
+
+        public Task<EtaCancelResult> CancelAsync(EtaCredentials credentials, string uuid, string reason, CancellationToken ct)
+        {
+            if (Down) throw new EtaUnavailableException("503");
+            Cancelled.Add((uuid, reason));
+            return Task.FromResult(CancelAnswer);
+        }
 
         public Task<EtaSubmitResult> SubmitAsync(EtaCredentials credentials, string documentsJson, CancellationToken ct)
         {
@@ -66,6 +77,23 @@ public sealed class SubmissionFlowTests(PostgreSqlDatabase database) : IClassFix
         }
     }
 
+    private sealed class Events : IIntegrationEvents
+    {
+        public List<(string Type, object Data)> Published { get; } = [];
+
+        public IntegrationEnvelope Publish(string type, object data, string subject, string? unitPath = null, string? orgId = null)
+        {
+            Published.Add((type, data));
+            return null!;
+        }
+    }
+
+    private sealed class NoCompanies : ICompanyLookup
+    {
+        public Task<CompanyInfo?> FindAsync(string code, CancellationToken ct) => Task.FromResult<CompanyInfo?>(null);
+    }
+
+    private readonly Events _events = new();
     private readonly FakeEta _eta = new();
     private readonly Clock _clock = new();
 
@@ -104,12 +132,130 @@ public sealed class SubmissionFlowTests(PostgreSqlDatabase database) : IClassFix
     private async Task<ProcessSummary> PassAsync(string tenant)
     {
         await using var c = database.For(tenant);
-        var processor = new SubmissionProcessor(
-            new EfRepository<Submission>(c), new EfRepository<SalesDocumentCopy>(c), new EfRepository<EInvoicingSettings>(c), new EfRepository<CompanyCopy>(c),
-            new EfRepository<PartyCopy>(c), new EfRepository<ItemCopy>(c), new EfRepository<UnitCopy>(c), _eta, new CmsDocumentSigner(), new Reversible(), _clock,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<SubmissionProcessor>.Instance);
-        return await processor.RunAsync(null, 20, Ct);
+        return await Processor(c).RunAsync(null, 20, Ct);
     }
+
+    private SubmissionProcessor Processor(EInvoicingDbContext c) => new(
+        new EfRepository<Submission>(c), new EfRepository<SalesDocumentCopy>(c), new EfRepository<EInvoicingSettings>(c), new EfRepository<CompanyCopy>(c),
+        new EfRepository<PartyCopy>(c), new EfRepository<ItemCopy>(c), new EfRepository<UnitCopy>(c), _eta, new CmsDocumentSigner(), new Reversible(), _events, _clock,
+        Microsoft.Extensions.Logging.Abstractions.NullLogger<SubmissionProcessor>.Instance);
+
+    private CompanyDirectory Companies(EInvoicingDbContext c) => new(new EfRepository<CompanyCopy>(c), new NoCompanies());
+
+    private async Task<Result<SubmissionDto>> CancelAsync(string tenant, string number, string reason, int? version = null)
+    {
+        await using var c = database.For(tenant);
+        var current = version ?? (await c.Submissions.AsNoTracking().SingleAsync(s => s.DocumentNumber == number, Ct)).Version;
+        return await new CancelDocumentHandler(new EfRepository<Submission>(c), new EfRepository<EInvoicingSettings>(c), Companies(c), _eta, new Reversible(), Processor(c), _clock)
+            .Handle(new CancelDocumentCommand("HQ", number, current, reason), Ct);
+    }
+
+    [Fact]
+    public async Task ValidAndRejectedDocumentsAreAnnouncedToFinanceWithTheShareAddress()
+    {
+        await SeedAsync("g1");
+        await ArriveAsync("g1", Posted("INV-1"));
+        await ArriveAsync("g1", Posted("INV-2"));
+        await PassAsync("g1");
+        _events.Published.ShouldBeEmpty(); // sent is not decided
+        _eta.Verdict = EtaDocumentState.Invalid;
+        _eta.Errors.Add("Bad total");
+        _clock.Now = _clock.Now.AddMinutes(2);
+        await PassAsync("g1");
+        _eta.Verdict = EtaDocumentState.Valid;
+
+        _events.Published.Select(e => e.Type).Distinct().ShouldBe([EInvoicingEvents.DocumentDecided]);
+        var rejected = (DocumentDecided)_events.Published[0].Data;
+        (rejected.Status, rejected.Reasons, rejected.ShareUrl).ShouldBe(("rejected", "Bad total", null));
+
+        await ArriveAsync("g1", Posted("INV-3"));
+        await PassAsync("g1");
+        _clock.Now = _clock.Now.AddMinutes(2);
+        await PassAsync("g1");
+        var valid = _events.Published.Select(e => (DocumentDecided)e.Data).Single(d => d.DocumentNumber == "INV-3");
+        (valid.Status, valid.EtaUuid, valid.ShareUrl).ShouldBe(("valid", "uuid-INV-3", "https://preprod.invoicing.eta.gov.eg/documents/uuid-INV-3/share/long-uuid-INV-3"));
+    }
+
+    [Fact]
+    public async Task AWaitingDocumentCanBeSentNowAndOnlyAWaitingOne()
+    {
+        await SeedAsync("g2");
+        await ArriveAsync("g2", Posted());
+        _eta.Down = true;
+        await PassAsync("g2");
+        _eta.Down = false;
+
+        await using (var c = database.For("g2"))
+        {
+            var version = (await c.Submissions.AsNoTracking().SingleAsync(Ct)).Version;
+            var handler = new SendDocumentNowHandler(new EfRepository<Submission>(c), Processor(c), new EfRepository<EInvoicingSettings>(c), Companies(c), _clock);
+
+            (await handler.Handle(new SendDocumentNowCommand("HQ", "INV-1", version + 7), Ct)).Status.ShouldBe(ResultStatus.Conflict);
+            var sent = await handler.Handle(new SendDocumentNowCommand("HQ", "INV-1", version), Ct);
+            sent.IsSuccess.ShouldBeTrue();
+            sent.Value.Status.ShouldBe(SubmissionStatus.Submitted); // no waiting for the minute
+        }
+        await using var again = database.For("g2");
+        var second = await new SendDocumentNowHandler(new EfRepository<Submission>(again), Processor(again), new EfRepository<EInvoicingSettings>(again), Companies(again), _clock)
+            .Handle(new SendDocumentNowCommand("HQ", "INV-1", (await again.Submissions.AsNoTracking().SingleAsync(Ct)).Version), Ct);
+        second.Status.ShouldBe(ResultStatus.Conflict);
+    }
+
+    [Fact]
+    public async Task AValidDocumentIsCancelledAtETAWithinThe72HoursAndFinanceIsTold()
+    {
+        await SeedAsync("g3");
+        await ArriveAsync("g3", Posted());
+        await PassAsync("g3");
+        _clock.Now = _clock.Now.AddMinutes(2);
+        await PassAsync("g3");
+        _events.Published.Clear();
+
+        var done = await CancelAsync("g3", "INV-1", " Wrong customer ");
+
+        done.IsSuccess.ShouldBeTrue(string.Join(";", done.Errors));
+        (done.Value.Status, done.Value.Reasons, done.Value.CanCancel).ShouldBe((SubmissionStatus.Cancelled, "Wrong customer", false));
+        _eta.Cancelled.ShouldBe([("uuid-INV-1", "Wrong customer")]);
+        var announced = (DocumentDecided)_events.Published.Single().Data;
+        (announced.Status, announced.Reasons).ShouldBe(("cancelled", "Wrong customer"));
+    }
+
+    [Fact]
+    public async Task CancellingNeedsAReasonAValidDocumentAndTheWindow()
+    {
+        await SeedAsync("g4");
+        await ArriveAsync("g4", Posted());
+        (await CancelAsync("g4", "INV-1", "x")).Status.ShouldBe(ResultStatus.Conflict); // still pending
+        await PassAsync("g4");
+        _clock.Now = _clock.Now.AddMinutes(2);
+        await PassAsync("g4");
+
+        (await CancelAsync("g4", "INV-1", "  ")).Status.ShouldBe(ResultStatus.Invalid);
+        (await CancelAsync("g4", "INV-1", "x", version: 99)).Status.ShouldBe(ResultStatus.Conflict);
+        _clock.Now = _clock.Now.AddHours(73);
+        var late = await CancelAsync("g4", "INV-1", "too late");
+        (late.Status, late.Errors.Single()).ShouldBe((ResultStatus.Conflict, "ETA no longer cancels this document (72 hours have passed); issue a credit note instead."));
+        _eta.Cancelled.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task WhenETARefusesTheCancellationNothingChanges()
+    {
+        await SeedAsync("g5");
+        await ArriveAsync("g5", Posted());
+        await PassAsync("g5");
+        _clock.Now = _clock.Now.AddMinutes(2);
+        await PassAsync("g5");
+        _eta.CancelAnswer = new EtaCancelResult(false, "A credit note exists");
+
+        var refused = await CancelAsync("g5", "INV-1", "why");
+
+        (refused.Status, refused.Errors.Single()).ShouldBe((ResultStatus.Conflict, "ETA did not cancel it: A credit note exists"));
+        (await SubmissionAsync("g5", "INV-1")).Status.ShouldBe(SubmissionStatus.Valid);
+        _eta.Down = true;
+        (await CancelAsync("g5", "INV-1", "why")).Status.ShouldBe(ResultStatus.Unavailable);
+    }
+
 
     private async Task<Submission> SubmissionAsync(string tenant, string number)
     {

@@ -15,6 +15,9 @@ public static class EInvoicingEvents
     /// <summary>Finance's posted sales invoices and credit notes: what is to be sent to the tax authority.</summary>
     public const string SalesPosted = "erp-finance.sales-posted.v1";
 
+    /// <summary>Published when ETA has decided a document: valid, rejected, or cancelled (see <see cref="DocumentDecided"/>). Finance keeps it on the document.</summary>
+    public const string DocumentDecided = "erp-einvoicing.document-decided.v1";
+
     /// <summary>The patterns this module handles (the manifest's <c>Subscriptions</c>).</summary>
     public static IReadOnlyList<string> Subscriptions { get; } = [CompanyChanged, ItemChanged, UnitChanged, PartyChanged, SalesPosted];
 }

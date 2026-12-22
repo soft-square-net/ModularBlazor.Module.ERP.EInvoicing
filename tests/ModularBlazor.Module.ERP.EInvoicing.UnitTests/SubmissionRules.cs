@@ -76,6 +76,44 @@ public sealed class SubmissionRules
     }
 
     [Fact]
+    public void AValidDocumentIsCancelledOnlyWithAReasonAndWithin72Hours()
+    {
+        var s = Pending();
+        Should.Throw<DomainException>(() => s.Cancel("why", Now)).Message.ShouldContain("accepted");
+        s.Sent("{}", "sub", "uuid", null, Now);
+        s.Accepted(null, Now.AddMinutes(1));
+
+        s.CanCancel(Now.AddHours(71)).ShouldBeTrue();
+        s.CanCancel(Now.AddHours(73)).ShouldBeFalse();
+        Should.Throw<DomainException>(() => s.Cancel(" ", Now.AddHours(1))).Message.ShouldContain("why");
+        Should.Throw<DomainException>(() => s.Cancel("late", Now.AddHours(73))).Message.ShouldContain("72 hours");
+
+        s.Cancel(" Wrong customer ", Now.AddHours(2));
+        (s.Status, s.Reasons, s.CanCancel(Now.AddHours(3))).ShouldBe((SubmissionStatus.Cancelled, "Wrong customer", false));
+    }
+
+    [Fact]
+    public void OnlyAWaitingDocumentCanBeRetriedNow()
+    {
+        var s = Pending();
+        s.Failed("down", Now);
+        s.NextAttemptAt.ShouldBe(Now.AddMinutes(1));
+
+        s.RetryNow(Now.AddSeconds(5));
+        s.NextAttemptAt.ShouldBe(Now.AddSeconds(5));
+        s.Sent("{}", "sub", "uuid", null, Now.AddSeconds(5));
+        Should.Throw<DomainException>(() => s.RetryNow(Now.AddMinutes(1)));
+    }
+
+    [Fact]
+    public void TheShareAddressNamesTheEnvironmentAndNeedsBothIds()
+    {
+        UseCases.Eta.EtaLinks.ShareUrl(Core.SettingsAggregate.EtaEnvironment.Production, "u", "l").ShouldBe("https://invoicing.eta.gov.eg/documents/u/share/l");
+        UseCases.Eta.EtaLinks.ShareUrl(Core.SettingsAggregate.EtaEnvironment.Preproduction, "u", "l").ShouldBe("https://preprod.invoicing.eta.gov.eg/documents/u/share/l");
+        UseCases.Eta.EtaLinks.ShareUrl(Core.SettingsAggregate.EtaEnvironment.Production, "u", null).ShouldBeNull();
+    }
+
+    [Fact]
     public void OnlyADocumentETAHasCanBeWithdrawn()
     {
         var s = Pending();

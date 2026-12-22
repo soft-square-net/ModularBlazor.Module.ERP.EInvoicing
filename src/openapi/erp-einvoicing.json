@@ -120,6 +120,102 @@
         }
       }
     },
+    "/api/erp-einvoicing/submissions/{company}/{number}/send-now": {
+      "post": {
+        "tags": [
+          "EInvoicing"
+        ],
+        "operationId": "EInvoicing_SendDocumentNow",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-einvoicing/submissions/{company}/{number}/cancel": {
+      "post": {
+        "tags": [
+          "EInvoicing"
+        ],
+        "operationId": "EInvoicing_CancelDocument",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-einvoicing/submissions/{company}/send-now": {
       "post": {
         "tags": [
@@ -298,6 +394,22 @@
   },
   "components": {
     "schemas": {
+      "CancelRequest": {
+        "required": [
+          "version",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
       "CertificateUpload": {
         "required": [
           "version",
@@ -413,6 +525,18 @@
             "format": "int32"
           },
           "rejected": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SendRequest": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
             "type": "integer",
             "format": "int32"
           }
@@ -666,6 +790,28 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "canCancel": {
+            "type": "boolean",
+            "default": false
+          },
+          "cancelUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "shareUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },

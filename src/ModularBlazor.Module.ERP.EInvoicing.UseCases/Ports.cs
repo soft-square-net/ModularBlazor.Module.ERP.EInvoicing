@@ -42,6 +42,10 @@ public enum EtaDocumentState
     Unknown
 }
 
+/// <param name="Done">ETA cancelled the document.</param>
+/// <param name="Error">ETA's reason when it did not (outside the window, already used by a credit note…).</param>
+public sealed record EtaCancelResult(bool Done, string? Error);
+
 public sealed record EtaDocumentStatus(EtaDocumentState State, string? LongId, IReadOnlyList<string> Errors);
 
 /// <summary>ETA could not be reached or could not take the call now (network, timeout, 429, 5xx, an expired token that did not refresh): try again later.</summary>
@@ -56,6 +60,9 @@ public interface IEtaGateway
 
     /// <exception cref="EtaUnavailableException"/>
     Task<EtaDocumentStatus> GetStatusAsync(EtaCredentials credentials, string uuid, CancellationToken ct);
+
+    /// <exception cref="EtaUnavailableException"/>
+    Task<EtaCancelResult> CancelAsync(EtaCredentials credentials, string uuid, string reason, CancellationToken ct);
 }
 
 /// <summary>Signs the serialized document with the company certificate (CAdES-BES, as ETA wants).</summary>

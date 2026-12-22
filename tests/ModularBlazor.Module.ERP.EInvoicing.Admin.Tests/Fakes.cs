@@ -48,11 +48,25 @@ public sealed class FakeApi : HttpMessageHandler
     /// <summary>The last request body sent (the secrets are checked here, never on screen).</summary>
     public string? LastBody { get; private set; }
 
+    /// <summary>The body sent to a path (the page may call again afterwards, which clears <see cref="LastBody"/>).</summary>
+    public Dictionary<string, string> BodyOf { get; } = [];
+
     public Dictionary<string, string> Answers { get; } = new()
     {
         ["/api/erp-masterdata/companies"] = """
             [ { "code": "HQ", "nameEn": "Nile Press", "nameAr": "دار النيل" } ]
             """,
+        ["/api/erp-einvoicing/submissions/HQ"] = """
+            [ { "documentNumber": "INV-1", "kind": "invoice", "status": 3, "attempts": 1, "createdAt": "2027-03-01T10:00:00+00:00", "nextAttemptAt": "2027-03-01T10:01:00+00:00",
+                "etaUuid": "uuid-1", "etaLongId": "long-1", "shareUrl": "https://preprod.invoicing.eta.gov.eg/documents/uuid-1/share/long-1", "canCancel": true,
+                "cancelUntil": "2027-03-04T10:00:00+00:00", "version": 4 },
+              { "documentNumber": "INV-2", "kind": "invoice", "status": 1, "attempts": 2, "createdAt": "2027-03-01T10:00:00+00:00", "nextAttemptAt": "2027-03-01T10:09:00+00:00",
+                "lastError": "ETA could not be reached: 503", "canCancel": false, "version": 2 },
+              { "documentNumber": "CN-1", "kind": "credit-note", "status": 4, "attempts": 1, "createdAt": "2027-03-01T10:00:00+00:00", "nextAttemptAt": "2027-03-01T10:01:00+00:00",
+                "reasons": "Bad item code (itemCode)\nDate too old", "canCancel": false, "version": 3 } ]
+            """,
+        ["/api/erp-einvoicing/submissions/HQ/INV-2/send-now"] = """{ "documentNumber": "INV-2", "kind": "invoice", "status": 2, "attempts": 3, "version": 3 }""",
+        ["/api/erp-einvoicing/submissions/HQ/INV-1/cancel"] = """{ "documentNumber": "INV-1", "kind": "invoice", "status": 5, "attempts": 1, "version": 5 }""",
         ["/api/erp-einvoicing/settings/HQ"] = """
             { "companyCode": "HQ", "enabled": false, "environment": 1, "issuerRegistrationNumber": "123456789", "branchCode": "0", "activityCode": "4690",
               "clientId": "client-1", "hasClientSecret": true, "hasCertificate": true, "certificateSubject": "CN=Nile Press", "certificateThumbprint": "ABCD",
@@ -65,6 +79,7 @@ public sealed class FakeApi : HttpMessageHandler
         var path = request.RequestUri!.AbsolutePath.TrimEnd('/');
         Calls.Add((request.Method.Method, path));
         LastBody = request.Content is null ? null : request.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult();
+        if (LastBody is not null) BodyOf[path] = LastBody;
         return Task.FromResult(Answers.TryGetValue(path, out var json)
             ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") }
             : new HttpResponseMessage(HttpStatusCode.NotFound));
