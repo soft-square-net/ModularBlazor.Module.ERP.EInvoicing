@@ -1,0 +1,151 @@
+@page "/erp-einvoicing/settings"
+@inherits EInvoicingPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+@using Microsoft.AspNetCore.Components.Forms
+
+@* A company's e-invoicing settings: its ETA identity and credentials, and the certificate it signs with. Plain forms:
+   MudTail has no component for either. No secret is ever shown; the page only says whether one is stored. *@
+
+<PageHeader Title="@L["E-invoicing settings"]" />
+
+<div class="mud-container iv-page">
+  <header class="iv-header">
+    <label class="iv-field">@L["Company"]
+      <select id="iv-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 iv-error" role="alert">@Error</p>
+  }
+
+  @if (_settings is { } settings)
+  {
+    <section class="mud-paper mud-elevation-1 iv-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Egyptian Tax Authority (ETA)"]</h2>
+      <div class="iv-entry-head">
+        <label class="iv-field">@L["Submit documents to ETA"]<input id="iv-enabled" type="checkbox" @bind="_enabled" /></label>
+        <label class="iv-field">@L["Environment"]
+          <select id="iv-environment" class="mud-input-slot" @bind="_environment">
+            <option value="1">@L["Preproduction (test)"]</option>
+            <option value="2">@L["Production"]</option>
+          </select>
+        </label>
+        <label class="iv-field">@L["Tax registration number"]<input id="iv-issuer" class="mud-input-slot" dir="ltr" inputmode="numeric" maxlength="9" @bind="_issuer" /></label>
+        <label class="iv-field">@L["Branch code"]<input id="iv-branch" class="mud-input-slot" dir="ltr" inputmode="numeric" maxlength="10" @bind="_branch" /></label>
+        <label class="iv-field">@L["Activity code"]<input id="iv-activity" class="mud-input-slot" dir="ltr" inputmode="numeric" maxlength="6" @bind="_activity" /></label>
+      </div>
+      <div class="iv-entry-head">
+        <label class="iv-field">@L["Client id"]<input id="iv-client-id" class="mud-input-slot" dir="ltr" maxlength="100" autocomplete="off" @bind="_clientId" /></label>
+        <label class="iv-field">@L["Client secret"]<input id="iv-client-secret" class="mud-input-slot" dir="ltr" type="password" autocomplete="new-password"
+                                                          placeholder="@(settings.HasClientSecret ? L["Stored; type to replace"].Value : "")" @bind="_clientSecret" /></label>
+        <button type="button" id="iv-save-settings" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveSettingsAsync" disabled="@Busy">@L["Save"]</button>
+      </div>
+      <p class="mud-typography mud-typography-caption iv-muted">@L["Turning submission on needs the registration number, activity code, client id and secret, and a certificate. Use the preproduction environment with ETA's test credentials first."]</p>
+    </section>
+
+    <section class="mud-paper mud-elevation-1 iv-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Signing certificate"]</h2>
+      @if (settings.HasCertificate)
+      {
+        <p id="iv-certificate" class="mud-typography mud-typography-body2">
+          <bdi dir="ltr">@settings.CertificateSubject</bdi><br />
+          @L["Thumbprint"]: <bdi dir="ltr">@settings.CertificateThumbprint</bdi><br />
+          @L["Valid until"]: <bdi dir="ltr">@settings.CertificateNotAfter?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi>
+        </p>
+        <button type="button" id="iv-remove-certificate" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="RemoveCertificateAsync" disabled="@Busy">@L["Remove the certificate"]</button>
+      }
+      else
+      {
+        <p id="iv-no-certificate" class="mud-typography mud-typography-body2">@L["No certificate is stored."]</p>
+      }
+      <div class="iv-entry-head">
+        <label class="iv-field">@L["Certificate file (.pfx)"]<InputFile id="iv-certificate-file" OnChange="PickCertificateAsync" accept=".pfx,.p12" /></label>
+        <label class="iv-field">@L["Certificate password"]<input id="iv-certificate-password" class="mud-input-slot" dir="ltr" type="password" autocomplete="new-password" @bind="_certificatePassword" /></label>
+        <button type="button" id="iv-upload-certificate" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="UploadCertificateAsync" disabled="@(Busy || _pfx is null)">@L["Store the certificate"]</button>
+      </div>
+      <p class="mud-typography mud-typography-caption iv-muted">@L["The file and its password are stored protected and are never shown again. The certificate must be current and have its private key."]</p>
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private SettingsDto? _settings;
+  private bool _enabled;
+  private int _environment = 1; // 1 preproduction, 2 production
+  private string _issuer = "", _branch = "0", _activity = "", _clientId = "", _clientSecret = "", _certificatePassword = "";
+  private byte[]? _pfx;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _company = _companies.FirstOrDefault()?.Code ?? "";
+      if (_company.Length > 0) Show(await Api.GetSettingsAsync(_company));
+    });
+  }
+
+  private Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    _settings = null;
+    return RunAsync(async () => Show(await Api.GetSettingsAsync(_company)));
+  }
+
+  private void Show(SettingsDto settings)
+  {
+    _settings = settings;
+    (_enabled, _environment, _issuer, _branch, _activity, _clientId) =
+      (settings.Enabled, settings.Environment, settings.IssuerRegistrationNumber, settings.BranchCode, settings.ActivityCode, settings.ClientId);
+    (_clientSecret, _certificatePassword, _pfx) = ("", "", null);
+  }
+
+  private Task SaveSettingsAsync() => _settings is { } s
+    ? RunAsync(async () =>
+    {
+      Show(await Api.UpdateSettingsAsync(_company, new SettingsEdit
+      {
+        Version = s.Version, Enabled = _enabled, Environment = _environment, IssuerRegistrationNumber = _issuer, BranchCode = _branch,
+        ActivityCode = _activity, ClientId = _clientId, ClientSecret = _clientSecret.Length == 0 ? null : _clientSecret
+      }));
+      await MudTail.ToastAsync(L["Saved."], "success");
+    })
+    : Task.CompletedTask;
+
+  private async Task PickCertificateAsync(InputFileChangeEventArgs e)
+  {
+    _pfx = null;
+    await RunAsync(async () =>
+    {
+      using var stream = e.File.OpenReadStream(maxAllowedSize: 64 * 1024);
+      using var memory = new MemoryStream();
+      await stream.CopyToAsync(memory);
+      _pfx = memory.ToArray();
+    });
+  }
+
+  private Task UploadCertificateAsync() => _settings is { } s && _pfx is not null
+    ? RunAsync(async () =>
+    {
+      Show(await Api.SetCertificateAsync(_company, new CertificateUpload { Version = s.Version, Pfx = _pfx, Password = _certificatePassword }));
+      await MudTail.ToastAsync(L["Saved."], "success");
+    })
+    : Task.CompletedTask;
+
+  private Task RemoveCertificateAsync() => _settings is { } s
+    ? RunAsync(async () => Show(await Api.RemoveCertificateAsync(_company, s.Version)))
+    : Task.CompletedTask;
+}

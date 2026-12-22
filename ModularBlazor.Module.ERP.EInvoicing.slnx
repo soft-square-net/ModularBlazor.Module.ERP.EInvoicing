@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ModularBlazor.Module.ERP.EInvoicing.Core/ModularBlazor.Module.ERP.EInvoicing.Core.csproj" />
+    <Project Path="src/ModularBlazor.Module.ERP.EInvoicing.UseCases/ModularBlazor.Module.ERP.EInvoicing.UseCases.csproj" />
+    <Project Path="src/ModularBlazor.Module.ERP.EInvoicing.Infrastructure/ModularBlazor.Module.ERP.EInvoicing.Infrastructure.csproj" />
+    <Project Path="src/ModularBlazor.Module.ERP.EInvoicing.Web/ModularBlazor.Module.ERP.EInvoicing.Web.csproj" />
+    <Project Path="src/ModularBlazor.Module.ERP.EInvoicing.Client/ModularBlazor.Module.ERP.EInvoicing.Client.csproj" />
+    <Project Path="src/ModularBlazor.Module.ERP.EInvoicing.Admin/ModularBlazor.Module.ERP.EInvoicing.Admin.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ModularBlazor.Module.ERP.EInvoicing.UnitTests/ModularBlazor.Module.ERP.EInvoicing.UnitTests.csproj" />
+    <Project Path="tests/ModularBlazor.Module.ERP.EInvoicing.IntegrationTests/ModularBlazor.Module.ERP.EInvoicing.IntegrationTests.csproj" />
+    <Project Path="tests/ModularBlazor.Module.ERP.EInvoicing.Admin.Tests/ModularBlazor.Module.ERP.EInvoicing.Admin.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,346 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "EInvoicing",
+    "description": "ERP e-invoicing (Egypt, ETA): the company's ETA credentials and signing certificate, and the submission of Finance's invoices to the tax authority.",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/erp-einvoicing/settings/{company}": {
+      "get": {
+        "tags": [
+          "EInvoicing"
+        ],
+        "operationId": "EInvoicing_GetSettings",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "EInvoicing"
+        ],
+        "operationId": "EInvoicing_UpdateSettings",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-einvoicing/settings/{company}/certificate": {
+      "put": {
+        "tags": [
+          "EInvoicing"
+        ],
+        "operationId": "EInvoicing_SetCertificate",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CertificateUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "EInvoicing"
+        ],
+        "operationId": "EInvoicing_RemoveCertificate",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CertificateUpload": {
+        "required": [
+          "version",
+          "pfx",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pfx": {
+            "type": "string",
+            "format": "byte"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "EtaEnvironment": {
+        "type": "integer"
+      },
+      "SettingsDto": {
+        "required": [
+          "companyCode",
+          "enabled",
+          "environment",
+          "issuerRegistrationNumber",
+          "branchCode",
+          "activityCode",
+          "clientId",
+          "hasClientSecret",
+          "hasCertificate",
+          "certificateSubject",
+          "certificateThumbprint",
+          "certificateNotAfter",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "environment": {
+            "$ref": "#/components/schemas/EtaEnvironment"
+          },
+          "issuerRegistrationNumber": {
+            "type": "string"
+          },
+          "branchCode": {
+            "type": "string"
+          },
+          "activityCode": {
+            "type": "string"
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "hasClientSecret": {
+            "type": "boolean"
+          },
+          "hasCertificate": {
+            "type": "boolean"
+          },
+          "certificateSubject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "certificateThumbprint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "certificateNotAfter": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SettingsEdit": {
+        "required": [
+          "version",
+          "enabled",
+          "environment",
+          "issuerRegistrationNumber",
+          "branchCode",
+          "activityCode",
+          "clientId",
+          "clientSecret"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "environment": {
+            "$ref": "#/components/schemas/EtaEnvironment"
+          },
+          "issuerRegistrationNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "branchCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "activityCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientSecret": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "OAuth2": {
+        "type": "oauth2",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "http://localhost:5090/connect/authorize",
+            "tokenUrl": "http://localhost:5090/connect/token",
+            "scopes": {
+              "openid": "User identity",
+              "profile": "User profile",
+              "email": "User email",
+              "api": "Access to Modular WebApi",
+              "offline_access": "Refresh token"
+            }
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "OAuth2": [
+        "openid",
+        "profile",
+        "email",
+        "api"
+      ]
+    }
+  ],
+  "tags": [
+    {
+      "name": "EInvoicing"
+    }
+  ]
+}
