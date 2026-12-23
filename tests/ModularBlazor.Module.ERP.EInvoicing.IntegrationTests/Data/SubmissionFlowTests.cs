@@ -151,6 +151,18 @@ public sealed class SubmissionFlowTests(PostgreSqlDatabase database) : IClassFix
     }
 
     [Fact]
+    public async Task AnInvoiceSentAgainByFinancesReplayIsKeptButNeverQueuedForEta()
+    {
+        await SeedAsync("rp1");
+        await ArriveAsync("rp1", Posted("INV-OLD") with { Replayed = true });
+        await ArriveAsync("rp1", Posted("INV-NEW"));
+
+        await using var c = database.For("rp1");
+        (await c.Documents.AsNoTracking().Select(d => d.Number).OrderBy(n => n).ToListAsync(Ct)).ShouldBe(["INV-NEW", "INV-OLD"]);
+        (await c.Submissions.AsNoTracking().Select(s => s.DocumentNumber).ToListAsync(Ct)).ShouldBe(["INV-NEW"]);
+    }
+
+    [Fact]
     public async Task ValidAndRejectedDocumentsAreAnnouncedToFinanceWithTheShareAddress()
     {
         await SeedAsync("g1");

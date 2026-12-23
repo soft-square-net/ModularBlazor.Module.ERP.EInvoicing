@@ -23,7 +23,7 @@ public sealed record SalesPostedLine(
 public sealed record SalesPosted(
     string CompanyCode, string Kind, string Number, DateOnly Date, DateOnly DueDate, string PartyCode, string Currency, decimal Net, decimal Tax, decimal Gross,
     string EntryNumber, string? OriginalNumber, IReadOnlyList<SalesPostedLine>? Lines = null, string? PartyNameEn = null, string? PartyNameAr = null,
-    string? PartyTaxNumber = null, DateTimeOffset? PostedAt = null);
+    string? PartyTaxNumber = null, DateTimeOffset? PostedAt = null, bool? Replayed = null);
 
 /// <summary><c>erp-einvoicing.document-decided.v1</c>: where a posted document ended up with ETA.</summary>
 /// <param name="Status">"valid", "rejected" or "cancelled".</param>
@@ -83,7 +83,8 @@ public sealed class SalesPostedHandler(
         await copies.AddAsync(copy, ct);
 
         // Queued for ETA only while the company has e-invoicing on; a document posted before that is never sent behind the owner's back.
-        if (copy.HasLines && await settings.FirstOrDefaultAsync(new EInvoicingSettingsSpec(company), ct) is { Enabled: true })
+        // An event sent again by Finance's replay (Replayed) is only a copy for the record: an old document is never queued because of a replay.
+        if (d.Replayed != true && copy.HasLines && await settings.FirstOrDefaultAsync(new EInvoicingSettingsSpec(company), ct) is { Enabled: true })
             await submissions.AddAsync(Submission.Create(company, d.Number, d.Kind, clock.GetUtcNow()), ct);
     }
 }
